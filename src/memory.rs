@@ -69,6 +69,7 @@ impl SharedMemory {
     pub fn read_bytes(&self, addr: usize, len: usize) -> Result<Vec<u8>> {
         let start_page = PageId::from_addr(addr);
         let end_page = PageId::from_addr(addr + len - 1);
+        let pages_count = end_page.as_u64() - start_page.as_u64() + 1;
 
         let mut result = Vec::with_capacity(len);
         let mut remaining = len;
@@ -100,7 +101,7 @@ impl SharedMemory {
 
         {
             let mut stats = self.stats.write();
-            stats.pages_read += 1;
+            stats.pages_read += pages_count;
         }
 
         log_debug!("Read {} bytes at address 0x{:x}", len, addr);
@@ -111,6 +112,7 @@ impl SharedMemory {
         let len = data.len();
         let start_page = PageId::from_addr(addr);
         let end_page = PageId::from_addr(addr + len - 1);
+        let pages_count = end_page.as_u64() - start_page.as_u64() + 1;
 
         let mut offset_in_data = 0;
         let mut current_addr = addr;
@@ -146,7 +148,7 @@ impl SharedMemory {
 
         {
             let mut stats = self.stats.write();
-            stats.pages_written += 1;
+            stats.pages_written += pages_count;
         }
 
         log_debug!("Wrote {} bytes at address 0x{:x}", len, addr);

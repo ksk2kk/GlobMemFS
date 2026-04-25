@@ -393,14 +393,14 @@ async fn run_demo(
 
     println!();
     log_info!("=== Test 1: Local Write ===");
-    log_info!("Writing to address 0x{:x}: {:?}", test_addr, test_data);
+    log_info!("Writing to address 0x{:x}: {}", test_addr, String::from_utf8_lossy(test_data));
     node.write(test_addr, test_data).await?;
     log_info!("Write successful!");
 
     println!();
     log_info!("=== Test 2: Local Read ===");
     let read_back = node.read(test_addr, test_data.len()).await?;
-    log_info!("Read from address 0x{:x}: {:?}", test_addr, read_back);
+    log_info!("Read from address 0x{:x}: {}", test_addr, String::from_utf8_lossy(&read_back));
     assert_eq!(read_back, test_data);
     log_info!("Read successful! Data matches.");
 
