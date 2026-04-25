@@ -375,7 +375,7 @@ async fn run_demo(
 
     if let Some(peer_addr) = connect_to {
         log_info!("Connecting to peer: {}", peer_addr);
-        match node.connect_to(&peer_addr) {
+        match node.connect_to(&peer_addr).await {
             Ok(peer_id) => {
                 log_info!("Connected to peer: {}", peer_id);
             }
@@ -394,12 +394,12 @@ async fn run_demo(
     println!();
     log_info!("=== Test 1: Local Write ===");
     log_info!("Writing to address 0x{:x}: {:?}", test_addr, test_data);
-    node.write(test_addr, test_data)?;
+    node.write(test_addr, test_data).await?;
     log_info!("Write successful!");
 
     println!();
     log_info!("=== Test 2: Local Read ===");
-    let read_back = node.read(test_addr, test_data.len())?;
+    let read_back = node.read(test_addr, test_data.len()).await?;
     log_info!("Read from address 0x{:x}: {:?}", test_addr, read_back);
     assert_eq!(read_back, test_data);
     log_info!("Read successful! Data matches.");
@@ -410,9 +410,9 @@ async fn run_demo(
         let addr = 0x2000 + (i as usize) * 256;
         let data = format!("Iteration #{}", i);
         log_info!("  Writing to 0x{:x}: {}", addr, data);
-        node.write(addr, data.as_bytes())?;
+        node.write(addr, data.as_bytes()).await?;
 
-        let read_back = node.read(addr, data.len())?;
+        let read_back = node.read(addr, data.len()).await?;
         assert_eq!(read_back, data.as_bytes());
         log_info!("  Read back: {:?}", String::from_utf8_lossy(&read_back));
     }
@@ -423,9 +423,9 @@ async fn run_demo(
     let large_data = vec![0xABu8; PAGE_SIZE + 100];
     let cross_page_addr = PAGE_SIZE - 50;
     log_info!("Writing {} bytes across page boundary at 0x{:x}", large_data.len(), cross_page_addr);
-    node.write(cross_page_addr, &large_data)?;
+    node.write(cross_page_addr, &large_data).await?;
 
-    let read_back = node.read(cross_page_addr, large_data.len())?;
+    let read_back = node.read(cross_page_addr, large_data.len()).await?;
     assert_eq!(read_back, large_data);
     log_info!("Cross-page write successful!");
 
@@ -581,8 +581,8 @@ async fn run_integration_tests() -> Result<()> {
     {
         let addr = 0x1000;
         let data = b"Integration test data";
-        node.write(addr, data)?;
-        let read_back = node.read(addr, data.len())?;
+        node.write(addr, data).await?;
+        let read_back = node.read(addr, data.len()).await?;
         assert_eq!(read_back, data);
     }
     log_info!("✓ Basic read/write passed");
@@ -591,8 +591,8 @@ async fn run_integration_tests() -> Result<()> {
     {
         let addr = 0x2000;
         let data = vec![0x5Au8; 10000];
-        node.write(addr, &data)?;
-        let read_back = node.read(addr, data.len())?;
+        node.write(addr, &data).await?;
+        let read_back = node.read(addr, data.len()).await?;
         assert_eq!(read_back, data);
     }
     log_info!("✓ Large data passed");
@@ -602,8 +602,8 @@ async fn run_integration_tests() -> Result<()> {
         for i in 0..10 {
             let addr = 0x3000 + (i * PAGE_SIZE);
             let data = format!("Page #{}", i);
-            node.write(addr, data.as_bytes())?;
-            let read_back = node.read(addr, data.len())?;
+            node.write(addr, data.as_bytes()).await?;
+            let read_back = node.read(addr, data.len()).await?;
             assert_eq!(read_back, data.as_bytes());
         }
     }

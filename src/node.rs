@@ -1,6 +1,5 @@
 use parking_lot::RwLock;
 use std::sync::Arc;
-use tokio::runtime::Handle;
 
 use crate::memory::SharedMemory;
 use crate::network::NetworkManager;
@@ -23,8 +22,7 @@ pub struct GlobMemNode {
     config: Config,
     shared_memory: SharedMemory,
     network: Option<NetworkManager>,
-    sync_manager: Option<SyncManager>,
-    runtime_handle: Handle,
+    sync_manager: Option<Arc<SyncManager>>,
     is_running: Arc<RwLock<bool>>,
 }
 
@@ -38,7 +36,6 @@ impl GlobMemNode {
             shared_memory,
             network: None,
             sync_manager: None,
-            runtime_handle: Handle::current(),
             is_running: Arc::new(RwLock::new(false)),
         }
     }
@@ -62,8 +59,11 @@ impl GlobMemNode {
             self.config.clone(),
         );
 
+        let sync_manager_arc = Arc::new(sync_manager);
+        let sync_manager_clone = Arc::clone(&sync_manager_arc);
+
         self.network = Some(network);
-        self.sync_manager = Some(sync_manager);
+        self.sync_manager = Some(sync_manager_arc);
 
         for bootstrap in &self.config.bootstrap_nodes {
             log_info!("Connecting to bootstrap node: {}", bootstrap);
@@ -72,9 +72,8 @@ impl GlobMemNode {
             }
         }
 
-        let mut sync_manager_clone = self.sync_manager.clone().unwrap();
         tokio::spawn(async move {
-            if let Err(e) = sync_manager_clone.start().await {
+            if let Err(e) = sync_manager_clone.run().await {
                 log_warn!("Sync manager error: {}", e);
             }
         });
@@ -102,21 +101,17 @@ impl GlobMemNode {
         *self.is_running.read()
     }
 
-    pub fn read(&self, addr: usize, len: usize) -> Result<Vec<u8>> {
+    pub async fn read(&self, addr: usize, len: usize) -> Result<Vec<u8>> {
         if let Some(sync_manager) = &self.sync_manager {
-            self.runtime_handle.block_on(async {
-                sync_manager.read_remote(addr, len).await
-            })
+            sync_manager.read_remote(addr, len).await
         } else {
             self.shared_memory.read_bytes(addr, len)
         }
     }
 
-    pub fn write(&self, addr: usize, data: &[u8]) -> Result<()> {
+    pub async fn write(&self, addr: usize, data: &[u8]) -> Result<()> {
         if let Some(sync_manager) = &self.sync_manager {
-            self.runtime_handle.block_on(async {
-                sync_manager.write_remote(addr, data).await
-            })
+            sync_manager.write_remote(addr, data).await
         } else {
             self.shared_memory.write_bytes(addr, data)
         }
@@ -130,11 +125,9 @@ impl GlobMemNode {
         self.shared_memory.write_bytes(addr, data)
     }
 
-    pub fn connect_to(&self, addr: &str) -> Result<NodeId> {
+    pub async fn connect_to(&self, addr: &str) -> Result<NodeId> {
         if let Some(network) = &self.network {
-            self.runtime_handle.block_on(async {
-                network.connect_to_node(addr).await
-            })
+            network.connect_to_node(addr).await
         } else {
             Err(GlobMemError::Other("Network not initialized".to_string()))
         }
